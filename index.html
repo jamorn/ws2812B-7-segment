@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WS2812B 7-Segment Soldering & Jump Wire Simulator</title>
+  <style>
+    :root {
+      --bg-color: #0b0f17;
+      --panel-bg: #131a26;
+      --panel-border: #232f42;
+      --text-main: #e2e8f0;
+      --text-muted: #94a3b8;
+      --accent: #00ffb4;
+      --wire-5v: #ef4444;
+      --wire-data: #22c55e;
+      --wire-gnd: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 960px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 20px;
+      padding: 22px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 22px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 820px) {
+      .container {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .header {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      border-bottom: 1px solid var(--panel-border);
+      padding-bottom: 14px;
+    }
+
+    .header h1 {
+      font-size: 1.18rem;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .badge {
+      font-size: 0.78rem;
+      background: rgba(0, 255, 180, 0.12);
+      color: var(--accent);
+      border: 1px solid rgba(0, 255, 180, 0.3);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-weight: 500;
+    }
+
+    /* Display Canvas Area */
+    .display-stage {
+      background: #070a10;
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px;
+      position: relative;
+    }
+
+    .legend-bar {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      justify-content: center;
+      width: 100%;
+      margin-bottom: 8px;
+      font-size: 0.78rem;
+      background: rgba(255, 255, 255, 0.03);
+      padding: 7px 12px;
+      border-radius: 10px;
+      border: 1px solid #1e293b;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .svg-wrapper {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 0;
+    }
+
+    svg#led-svg {
+      width: 100%;
+      max-width: 420px;
+      height: auto;
+      display: block;
+    }
+
+    .status-bar {
+      width: 100%;
+      margin-top: 8px;
+      padding-top: 10px;
+      border-top: 1px solid #161f2e;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      align-items: center;
+    }
+
+    .status-bar strong {
+      color: #fff;
+    }
+
+    /* Controls Panel */
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      justify-content: space-between;
+    }
+
+    .control-group {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .control-label {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 500;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.83rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    button:hover {
+      background: #283548;
+      border-color: #475569;
+    }
+
+    button.active {
+      background: var(--accent);
+      color: #061310;
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+
+    /* Digit Keypad 0-9 */
+    .digit-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+
+    .digit-btn {
+      padding: 9px 0;
+      font-size: 1rem;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    /* Color Swatches */
+    .color-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .swatch {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.15s;
+    }
+
+    .swatch:hover {
+      transform: scale(1.12);
+    }
+
+    .swatch.selected {
+      border-color: #fff;
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+    }
+
+    input[type="color"] {
+      width: 30px;
+      height: 30px;
+      border: none;
+      background: none;
+      cursor: pointer;
+    }
+
+    /* Toggles */
+    .toggle-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .toggle-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.83rem;
+      cursor: pointer;
+    }
+
+    .toggle-item input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .step-box {
+      font-size: 0.79rem;
+      color: #cbd5e1;
+      line-height: 1.55;
+      background: rgba(34, 197, 94, 0.08);
+      border-left: 3px solid #22c55e;
+      padding: 10px 12px;
+      border-radius: 0 8px 8px 0;
+    }
+
+    .step-box strong {
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>จำลองการบัดกรี Jump สาย WS2812B 7-Segment</h1>
+      <span class="badge">ตัดท่อนละ 5 ดวง × 7 ท่อน (35 ดวง)</span>
+    </div>
+
+    <!-- SVG Stage -->
+    <div class="display-stage">
+      <div class="legend-bar">
+        <div class="legend-item"><span class="dot" style="background:#ef4444"></span> +5V (ไฟบวก)</div>
+        <div class="legend-item"><span class="dot" style="background:#22c55e"></span> DO → DI (สายสัญญาณ)</div>
+        <div class="legend-item"><span class="dot" style="background:#38bdf8"></span> GND (กราวด์)</div>
+      </div>
+
+      <div class="svg-wrapper">
+        <!-- ขยาย viewBox ด้านซ้ายและด้านบนเล็กน้อยเพื่อวางป้าย ESP32 DIN นอกตัวเลขอย่างโล่งๆ -->
+        <svg id="led-svg" viewBox="-45 -15 495 595" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <filter id="led-glow" x="-60%" y="-60%" width="220%" height="220%">
+              <feGaussianBlur stdDeviation="4.5" result="blur1" />
+              <feGaussianBlur stdDeviation="10" result="blur2" />
+              <feMerge>
+                <feMergeNode in="blur2" />
+                <feMergeNode in="blur1" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+
+            <!-- ลูกศรกำกับทิศทาง Data บนแผ่น PCB -->
+            <marker id="arrow-dir" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#94a3b8" />
+            </marker>
+
+            <!-- ลูกศรปลายสายเข้าจาก ESP32 -->
+            <marker id="arrow-din" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#22c55e" />
+            </marker>
+          </defs>
+
+          <!-- Layer 1: แผ่น PCB ทั้ง 7 ท่อน -->
+          <g id="layer-pcb"></g>
+
+          <!-- Layer 2: จุดบัดกรีทองแดง (+5V, DI/DO, GND) -->
+          <g id="layer-pads"></g>
+
+          <!-- Layer 3: สายไฟ Jump เชื่อมระหว่างท่อน -->
+          <g id="layer-jumpers"></g>
+
+          <!-- Layer 4: หลอด LED 35 ดวง -->
+          <g id="layer-leds"></g>
+
+          <!-- Layer 5: ป้ายตัวอักษรและหมายเลขหลอด -->
+          <g id="layer-labels"></g>
+        </svg>
+      </div>
+
+      <div class="status-bar">
+        <span>แสดงเลข: <strong id="current-digit-text">0</strong></span>
+        <span>•</span>
+        <span>หลอดที่ติด: <strong id="active-leds-text">30 / 35</strong> ดวง</span>
+      </div>
+    </div>
+
+    <!-- Controls Panel -->
+    <div class="controls">
+      <!-- Wiring Order Switch -->
+      <div class="control-group">
+        <div class="control-label">
+          <span>1. เลือกลำดับการเดินสาย Jump (Data)</span>
+        </div>
+        <div class="btn-row">
+          <button id="mode-short" class="active" style="flex:1;">แบบสายสั้น (F→A→B→G→E→D→C)</button>
+          <button id="mode-abc" style="flex:1;">เรียงตัวอักษร (A→B→C→D→E→F→G)</button>
+        </div>
+      </div>
+
+      <!-- Jumper Layer Visibility -->
+      <div class="control-group">
+        <div class="control-label">
+          <span>2. แสดง/ซ่อนเส้นสายไฟบัดกรี</span>
+        </div>
+        <div class="toggle-list">
+          <label class="toggle-item">
+            <span style="color:#22c55e; font-weight:600;">● สายสัญญาณ Data (DO → DI)</span>
+            <input type="checkbox" id="chk-data" checked />
+          </label>
+          <label class="toggle-item">
+            <span style="color:#ef4444; font-weight:600;">● สายไฟเลี้ยง +5V และ ● GND</span>
+            <input type="checkbox" id="chk-power" checked />
+          </label>
+          <label class="toggle-item">
+            <span>แสดงหมายเลขหลอด (Index 0–34)</span>
+            <input type="checkbox" id="chk-index" checked />
+          </label>
+        </div>
+      </div>
+
+      <!-- Playback & Speed -->
+      <div class="control-group">
+        <div class="control-label">
+          <span>3. โหมดทดสอบไฟ (ESP32 Loop)</span>
+          <span id="speed-label">1.0 วิ/เลข</span>
+        </div>
+        <div class="btn-row">
+          <button id="btn-play" class="active">▶ นับอัตโนมัติ 0–9</button>
+          <button id="btn-pause">⏸ หยุด</button>
+          <button id="btn-speed">⚡ เร็ว (0.4 วิ)</button>
+        </div>
+      </div>
+
+      <!-- Direct Digit Selection -->
+      <div class="control-group">
+        <div class="control-label">
+          <span>4. กดเลือกตัวเลขทดสอบ (0–9)</span>
+        </div>
+        <div class="digit-grid" id="digit-grid"></div>
+      </div>
+
+      <!-- RGB Color Selection -->
+      <div class="control-group">
+        <div class="control-label">
+          <span>5. สีหลอด WS2812B</span>
+          <span id="rgb-code">strip.Color(0, 255, 180)</span>
+        </div>
+        <div class="color-row">
+          <div class="swatch selected" style="background:#00ffb4" data-color="#00ffb4"></div>
+          <div class="swatch" style="background:#ff2e55" data-color="#ff2e55"></div>
+          <div class="swatch" style="background:#ffaa00" data-color="#ffaa00"></div>
+          <div class="swatch" style="background:#38bdf8" data-color="#38bdf8"></div>
+          <div class="swatch" style="background:#ffffff" data-color="#ffffff"></div>
+          <input type="color" id="custom-color" value="#00ffb4" />
+        </div>
+      </div>
+
+      <div class="step-box" id="wiring-guide-text">
+        <strong>วิธีบัดกรีแบบสายสั้น (แนะนำ):</strong><br/>
+        1. เชื่อมสาย <strong style="color:#ef4444">+5V (แดง)</strong> และ <strong style="color:#38bdf8">GND (ฟ้า)</strong> ถึงกันทุกท่อน<br/>
+        2. บัดกรีสาย <strong style="color:#22c55e">Data (เขียว)</strong> จากปลาย <strong>DO</strong> ไปเข้าหัว <strong>DI</strong> ของท่อนถัดไปตามลำดับ: <strong>ESP32 → F → A → B → G → E → D → C</strong>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const patternsByMode = {
+      short: {
+        // ลำดับ: F, A, B, G, E, D, C
+        digits: [
+          [1, 1, 1, 0, 1, 1, 1], // 0
+          [0, 0, 1, 0, 0, 0, 1], // 1
+          [0, 1, 1, 1, 1, 1, 0], // 2
+          [0, 1, 1, 1, 0, 1, 1], // 3
+          [1, 0, 1, 1, 0, 0, 1], // 4
+          [1, 1, 0, 1, 0, 1, 1], // 5
+          [1, 1, 0, 1, 1, 1, 1], // 6
+          [0, 1, 1, 0, 0, 0, 1], // 7
+          [1, 1, 1, 1, 1, 1, 1], // 8
+          [1, 1, 1, 1, 0, 1, 1]  // 9
+        ],
+        segments: [
+          { name: "F", x1: 72,  y1: 245, x2: 72,  y2: 95,  dir: "up",    lx: 32,  ly: 170 },
+          { name: "A", x1: 125, y1: 52,  x2: 295, y2: 52,  dir: "right", lx: 210, ly: 18  },
+          { name: "B", x1: 348, y1: 95,  x2: 348, y2: 245, dir: "down",  lx: 392, ly: 170 },
+          { name: "G", x1: 295, y1: 280, x2: 125, y2: 280, dir: "left",  lx: 210, ly: 246 },
+          { name: "E", x1: 72,  y1: 315, x2: 72,  y2: 465, dir: "down",  lx: 32,  ly: 390 },
+          { name: "D", x1: 125, y1: 508, x2: 295, y2: 508, dir: "right", lx: 210, ly: 544 },
+          { name: "C", x1: 348, y1: 465, x2: 348, y2: 315, dir: "up",    lx: 392, ly: 390 }
+        ],
+        guideHtml: `<strong>วิธีบัดกรีแบบสายสั้น (แนะนำ):</strong><br/>
+        1. เชื่อมสาย <strong style="color:#ef4444">+5V (แดง)</strong> และ <strong style="color:#38bdf8">GND (ฟ้า)</strong> ถึงกันทุกท่อน<br/>
+        2. บัดกรีสาย <strong style="color:#22c55e">Data (เขียว)</strong> จากปลาย <strong>DO</strong> ไปเข้าหัว <strong>DI</strong> ของท่อนถัดไปตามลำดับ: <strong>ESP32 → F → A → B → G → E → D → C</strong>`
+      },
+      abc: {
+        // ลำดับ: A, B, C, D, E, F, G
+        digits: [
+          [1, 1, 1, 1, 1, 1, 0], // 0
+          [0, 1, 1, 0, 0, 0, 0], // 1
+          [1, 1, 0, 1, 1, 0, 1], // 2
+          [1, 1, 1, 1, 0, 0, 1], // 3
+          [0, 1, 1, 0, 0, 1, 1], // 4
+          [1, 0, 1, 1, 0, 1, 1], // 5
+          [1, 0, 1, 1, 1, 1, 1], // 6
+          [1, 1, 1, 0, 0, 0, 0], // 7
+          [1, 1, 1, 1, 1, 1, 1], // 8
+          [1, 1, 1, 1, 0, 1, 1]  // 9
+        ],
+        segments: [
+          { name: "A", x1: 125, y1: 52,  x2: 295, y2: 52,  dir: "right", lx: 210, ly: 18  },
+          { name: "B", x1: 348, y1: 95,  x2: 348, y2: 245, dir: "down",  lx: 392, ly: 170 },
+          { name: "C", x1: 348, y1: 315, x2: 348, y2: 465, dir: "down",  lx: 392, ly: 390 },
+          { name: "D", x1: 295, y1: 508, x2: 125, y2: 508, dir: "left",  lx: 210, ly: 544 },
+          { name: "E", x1: 72,  y1: 465, x2: 72,  y2: 315, dir: "up",    lx: 32,  ly: 390 },
+          { name: "F", x1: 72,  y1: 245, x2: 72,  y2: 95,  dir: "up",    lx: 32,  ly: 170 },
+          { name: "G", x1: 125, y1: 280, x2: 295, y2: 280, dir: "right", lx: 210, ly: 246 }
+        ],
+        guideHtml: `<strong>วิธีบัดกรีแบบเรียงตัวอักษร A → G:</strong><br/>
+        1. เชื่อมสาย <strong style="color:#ef4444">+5V (แดง)</strong> และ <strong style="color:#38bdf8">GND (ฟ้า)</strong> ถึงกันทุกท่อน<br/>
+        2. บัดกรีสาย <strong style="color:#22c55e">Data (เขียว)</strong> จาก <strong>ESP32 → A → B → C → D → E → F</strong> แล้วลากสายยาวจากปลายบนของ <strong>F</strong> ข้ามมาเข้าหัวซ้ายของ <strong>G</strong>`
+      }
+    };
+
+    const LEDS_PER_SEG = 5;
+    let wiringMode = "short";
+    let currentDigit = 0;
+    let activeColor = "#00ffb4";
+    let isPlaying = true;
+    let intervalMs = 1000;
+    let timerId = null;
+    let ledElements = [];
+
+    const layerPcb = document.getElementById("layer-pcb");
+    const layerPads = document.getElementById("layer-pads");
+    const layerJumpers = document.getElementById("layer-jumpers");
+    const layerLeds = document.getElementById("layer-leds");
+    const layerLabels = document.getElementById("layer-labels");
+
+    function createSvgEl(tag, attrs) {
+      const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        el.setAttribute(k, v);
+      }
+      return el;
+    }
+
+    function getPadCoords(seg, isOutputEnd) {
+      const x = isOutputEnd ? seg.x2 : seg.x1;
+      const y = isOutputEnd ? seg.y2 : seg.y1;
+      const ext = isOutputEnd ? 22 : -22;
+
+      if (seg.dir === "right") {
+        const px = x + ext;
+        return {
+          vcc:  { x: px, y: y - 9 },
+          data: { x: px, y: y },
+          gnd:  { x: px, y: y + 9 }
+        };
+      } else if (seg.dir === "left") {
+        const px = x - ext;
+        return {
+          vcc:  { x: px, y: y + 9 },
+          data: { x: px, y: y },
+          gnd:  { x: px, y: y - 9 }
+        };
+      } else if (seg.dir === "down") {
+        const py = y + ext;
+        return {
+          vcc:  { x: x + 9, y: py },
+          data: { x: x,     y: py },
+          gnd:  { x: x - 9, y: py }
+        };
+      } else {
+        const py = y - ext;
+        return {
+          vcc:  { x: x - 9, y: py },
+          data: { x: x,     y: py },
+          gnd:  { x: x + 9, y: py }
+        };
+      }
+    }
+
+    function buildHardwareSVG() {
+      layerPcb.innerHTML = "";
+      layerPads.innerHTML = "";
+      layerJumpers.innerHTML = "";
+      layerLeds.innerHTML = "";
+      layerLabels.innerHTML = "";
+      ledElements = [];
+
+      const segmentsMeta = patternsByMode[wiringMode].segments;
+      const stripEndPads = [];
+      let ledIndex = 0;
+
+      segmentsMeta.forEach((seg, segIdx) => {
+        const isHorizontal = seg.y1 === seg.y2;
+        const padMargin = 28;
+        const stripW = isHorizontal ? Math.abs(seg.x2 - seg.x1) + padMargin * 2 : 32;
+        const stripH = isHorizontal ? 32 : Math.abs(seg.y2 - seg.y1) + padMargin * 2;
+        const stripX = Math.min(seg.x1, seg.x2) - (isHorizontal ? padMargin : 16);
+        const stripY = Math.min(seg.y1, seg.y2) - (isHorizontal ? 16 : padMargin);
+
+        // 1. แผ่น PCB
+        const pcbRect = createSvgEl("rect", {
+          x: stripX,
+          y: stripY,
+          width: stripW,
+          height: stripH,
+          rx: 5,
+          fill: "#18202c",
+          stroke: "#334155",
+          "stroke-width": 1.3
+        });
+        layerPcb.appendChild(pcbRect);
+
+        // จุดบัดกรีทองแดง 3 จุดทั้งฝั่ง DI และ DO
+        const inPads = getPadCoords(seg, false);
+        const outPads = getPadCoords(seg, true);
+        stripEndPads.push({ inPads, outPads, seg });
+
+        [inPads, outPads].forEach((padSet) => {
+          [
+            { pt: padSet.vcc,  color: "#ef4444" },
+            { pt: padSet.data, color: "#22c55e" },
+            { pt: padSet.gnd,  color: "#38bdf8" }
+          ].forEach((p) => {
+            const padCircle = createSvgEl("circle", {
+              cx: p.pt.x,
+              cy: p.pt.y,
+              r: 2.6,
+              fill: "#eab308",
+              stroke: p.color,
+              "stroke-width": 1.2
+            });
+            layerPads.appendChild(padCircle);
+          });
+        });
+
+        // ป้ายชื่อ Segment (F, A, B, G, E, D, C)
+        const segLabel = createSvgEl("text", {
+          x: seg.lx,
+          y: seg.ly,
+          fill: "#94a3b8",
+          "font-size": "14",
+          "font-weight": "700",
+          "text-anchor": "middle",
+          "dominant-baseline": "middle"
+        });
+        segLabel.textContent = seg.name;
+        layerLabels.appendChild(segLabel);
+
+        // 2. วางหลอด WS2812B 5 ดวงต่อท่อน + ลูกศรบอกทิศทาง
+        for (let i = 0; i < LEDS_PER_SEG; i++) {
+          const t = i / (LEDS_PER_SEG - 1);
+          const cx = seg.x1 + (seg.x2 - seg.x1) * t;
+          const cy = seg.y1 + (seg.y2 - seg.y1) * t;
+
+          if (i < LEDS_PER_SEG - 1) {
+            const tNext = (i + 1) / (LEDS_PER_SEG - 1);
+            const nx = seg.x1 + (seg.x2 - seg.x1) * tNext;
+            const ny = seg.y1 + (seg.y2 - seg.y1) * tNext;
+            const mx = (cx + nx) / 2;
+            const my = (cy + ny) / 2;
+            const dx = (nx - cx) * 0.18;
+            const dy = (ny - cy) * 0.18;
+
+            const arrow = createSvgEl("line", {
+              x1: mx - dx,
+              y1: my - dy,
+              x2: mx + dx,
+              y2: my + dy,
+              stroke: "#64748b",
+              "stroke-width": 1.4,
+              "marker-end": "url(#arrow-dir)"
+            });
+            layerPcb.appendChild(arrow);
+          }
+
+          const pkg = createSvgEl("rect", {
+            x: cx - 7.5,
+            y: cy - 7.5,
+            width: 15,
+            height: 15,
+            rx: 2,
+            fill: "#0f172a",
+            stroke: "#475569",
+            "stroke-width": 1
+          });
+          layerLeds.appendChild(pkg);
+
+          const lens = createSvgEl("circle", {
+            cx: cx,
+            cy: cy,
+            r: 5.2,
+            fill: "#263040"
+          });
+          layerLeds.appendChild(lens);
+
+          const idxText = createSvgEl("text", {
+            x: cx,
+            y: cy + 0.5,
+            fill: "#cbd5e1",
+            "font-size": "7.5",
+            "font-weight": "700",
+            "text-anchor": "middle",
+            "dominant-baseline": "middle",
+            class: "idx-text",
+            style: "pointer-events:none;"
+          });
+          idxText.textContent = ledIndex;
+          layerLabels.appendChild(idxText);
+
+          ledElements.push({ lens, idxText, segIdx });
+          ledIndex++;
+        }
+      });
+
+      // 3. วาดสายไฟ Jump เชื่อมระหว่างท่อน (i -> i+1)
+      const dataGroup = createSvgEl("g", { id: "jumper-data-group" });
+      const powerGroup = createSvgEl("g", { id: "jumper-power-group" });
+
+      // จัดตำแหน่งป้าย ESP32 DIN ให้อยู่นอกตัวเลขทางฝั่งซ้ายสุด ไม่บังชิ้นส่วนใดๆ
+      const firstIn = stripEndPads[0].inPads;
+      const boxW = 74;
+      const boxH = 24;
+      const boxX = -38;
+      const boxY = wiringMode === "short" ? 268 : 12;
+
+      const espBox = createSvgEl("rect", {
+        x: boxX,
+        y: boxY,
+        width: boxW,
+        height: boxH,
+        rx: 6,
+        fill: "#0f172a",
+        stroke: "#22c55e",
+        "stroke-width": 1.3
+      });
+      dataGroup.appendChild(espBox);
+
+      const espLabel = createSvgEl("text", {
+        x: boxX + boxW / 2,
+        y: boxY + boxH / 2 + 0.5,
+        fill: "#22c55e",
+        "font-size": "9.5",
+        "font-weight": "700",
+        "text-anchor": "middle",
+        "dominant-baseline": "middle"
+      });
+      espLabel.textContent = "ESP32 GPIO 4";
+      dataGroup.appendChild(espLabel);
+
+      // เส้นสายสัญญาณโค้งจากกล่อง ESP32 ด้านนอกเข้าขา DI ของหลอดที่ 0
+      const startPtX = boxX + boxW;
+      const startPtY = boxY + boxH / 2;
+      const ctrlX = (startPtX + firstIn.data.x) / 2;
+      const ctrlY = startPtY;
+
+      const espWire = createSvgEl("path", {
+        d: `M ${startPtX} ${startPtY} Q ${ctrlX} ${ctrlY} ${firstIn.data.x - 3} ${firstIn.data.y}`,
+        fill: "none",
+        stroke: "#22c55e",
+        "stroke-width": 2.2,
+        "marker-end": "url(#arrow-din)"
+      });
+      dataGroup.appendChild(espWire);
+
+      // เชื่อมสาย Jump ระหว่างปลายท่อนที่ k ไปยังหัวท่อนที่ k+1
+      for (let k = 0; k < stripEndPads.length - 1; k++) {
+        const currOut = stripEndPads[k].outPads;
+        const nextIn = stripEndPads[k + 1].inPads;
+
+        const makeCurve = (p1, p2, offset) => {
+          const mx = (p1.x + p2.x) / 2 + offset;
+          const my = (p1.y + p2.y) / 2 + offset;
+          return `M ${p1.x} ${p1.y} Q ${mx} ${my} ${p2.x} ${p2.y}`;
+        };
+
+        powerGroup.appendChild(createSvgEl("path", {
+          d: makeCurve(currOut.vcc, nextIn.vcc, -6),
+          fill: "none",
+          stroke: "#ef4444",
+          "stroke-width": 1.7,
+          opacity: "0.85"
+        }));
+
+        powerGroup.appendChild(createSvgEl("path", {
+          d: makeCurve(currOut.gnd, nextIn.gnd, 6),
+          fill: "none",
+          stroke: "#38bdf8",
+          "stroke-width": 1.7,
+          opacity: "0.85"
+        }));
+
+        dataGroup.appendChild(createSvgEl("path", {
+          d: makeCurve(currOut.data, nextIn.data, 0),
+          fill: "none",
+          stroke: "#22c55e",
+          "stroke-width": 2.3
+        }));
+      }
+
+      layerJumpers.appendChild(powerGroup);
+      layerJumpers.appendChild(dataGroup);
+
+      dataGroup.style.display = document.getElementById("chk-data").checked ? "block" : "none";
+      powerGroup.style.display = document.getElementById("chk-power").checked ? "block" : "none";
+      document.querySelectorAll(".idx-text").forEach((el) => {
+        el.style.display = document.getElementById("chk-index").checked ? "block" : "none";
+      });
+    }
+
+    function renderDigit(num) {
+      currentDigit = num;
+      const pattern = patternsByMode[wiringMode].digits[num];
+      let activeCount = 0;
+
+      ledElements.forEach((item) => {
+        const isOn = pattern[item.segIdx] === 1;
+        if (isOn) {
+          item.lens.setAttribute("fill", activeColor);
+          item.lens.setAttribute("filter", "url(#led-glow)");
+          item.idxText.setAttribute("fill", "#050a0e");
+          activeCount++;
+        } else {
+          item.lens.setAttribute("fill", "#263040");
+          item.lens.removeAttribute("filter");
+          item.idxText.setAttribute("fill", "#94a3b8");
+        }
+      });
+
+      document.getElementById("current-digit-text").textContent = num;
+      document.getElementById("active-leds-text").textContent = `${activeCount} / 35`;
+
+      document.querySelectorAll(".digit-btn").forEach((btn, idx) => {
+        btn.classList.toggle("active", idx === num);
+      });
+    }
+
+    function buildKeypad() {
+      const grid = document.getElementById("digit-grid");
+      for (let i = 0; i <= 9; i++) {
+        const btn = document.createElement("button");
+        btn.className = "digit-btn";
+        btn.textContent = i;
+        btn.addEventListener("click", () => {
+          stopAutoCount();
+          renderDigit(i);
+        });
+        grid.appendChild(btn);
+      }
+    }
+
+    function startAutoCount() {
+      isPlaying = true;
+      document.getElementById("btn-play").classList.add("active");
+      document.getElementById("btn-pause").classList.remove("active");
+      clearInterval(timerId);
+      timerId = setInterval(() => {
+        renderDigit((currentDigit + 1) % 10);
+      }, intervalMs);
+    }
+
+    function stopAutoCount() {
+      isPlaying = false;
+      document.getElementById("btn-play").classList.remove("active");
+      document.getElementById("btn-pause").classList.add("active");
+      clearInterval(timerId);
+    }
+
+    function updateColor(hex) {
+      activeColor = hex;
+      const r = parseInt(hex.slice(1, 3), 16);
+      const g = parseInt(hex.slice(3, 5), 16);
+      const b = parseInt(hex.slice(5, 7), 16);
+      document.getElementById("rgb-code").textContent = `strip.Color(${r}, ${g}, ${b})`;
+      renderDigit(currentDigit);
+    }
+
+    document.getElementById("mode-short").addEventListener("click", (e) => {
+      wiringMode = "short";
+      e.target.classList.add("active");
+      document.getElementById("mode-abc").classList.remove("active");
+      document.getElementById("wiring-guide-text").innerHTML = patternsByMode.short.guideHtml;
+      buildHardwareSVG();
+      renderDigit(currentDigit);
+    });
+
+    document.getElementById("mode-abc").addEventListener("click", (e) => {
+      wiringMode = "abc";
+      e.target.classList.add("active");
+      document.getElementById("mode-short").classList.remove("active");
+      document.getElementById("wiring-guide-text").innerHTML = patternsByMode.abc.guideHtml;
+      buildHardwareSVG();
+      renderDigit(currentDigit);
+    });
+
+    document.getElementById("chk-data").addEventListener("change", (e) => {
+      const grp = document.getElementById("jumper-data-group");
+      if (grp) grp.style.display = e.target.checked ? "block" : "none";
+    });
+
+    document.getElementById("chk-power").addEventListener("change", (e) => {
+      const grp = document.getElementById("jumper-power-group");
+      if (grp) grp.style.display = e.target.checked ? "block" : "none";
+    });
+
+    document.getElementById("chk-index").addEventListener("change", (e) => {
+      document.querySelectorAll(".idx-text").forEach((el) => {
+        el.style.display = e.target.checked ? "block" : "none";
+      });
+    });
+
+    document.getElementById("btn-play").addEventListener("click", startAutoCount);
+    document.getElementById("btn-pause").addEventListener("click", stopAutoCount);
+
+    document.getElementById("btn-speed").addEventListener("click", (e) => {
+      if (intervalMs === 1000) {
+        intervalMs = 400;
+        e.target.textContent = "🐢 ปกติ (1.0 วิ)";
+        document.getElementById("speed-label").textContent = "0.4 วิ/เลข";
+      } else {
+        intervalMs = 1000;
+        e.target.textContent = "⚡ เร็ว (0.4 วิ)";
+        document.getElementById("speed-label").textContent = "1.0 วิ/เลข";
+      }
+      if (isPlaying) startAutoCount();
+    });
+
+    document.querySelectorAll(".swatch").forEach((sw) => {
+      sw.addEventListener("click", () => {
+        document.querySelectorAll(".swatch").forEach((s) => s.classList.remove("selected"));
+        sw.classList.add("selected");
+        const color = sw.dataset.color;
+        document.getElementById("custom-color").value = color;
+        updateColor(color);
+      });
+    });
+
+    document.getElementById("custom-color").addEventListener("input", (e) => {
+      document.querySelectorAll(".swatch").forEach((s) => s.classList.remove("selected"));
+      updateColor(e.target.value);
+    });
+
+    buildHardwareSVG();
+    buildKeypad();
+    renderDigit(0);
+    startAutoCount();
+  </script>
+</body>
+</html>
